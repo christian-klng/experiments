@@ -1,9 +1,12 @@
 import { decrypt, encrypt } from './crypto.ts';
 import { getDb } from './db.ts';
 
-export type Provider = 'openrouter' | 'replicate';
+export type LlmProvider = 'openrouter' | 'scaleway';
+export type Provider = LlmProvider | 'replicate';
 export type UsageKind = 'chat' | 'image';
-export type ChatModel = { id: string; name: string; reasoning: boolean };
+export type ChatModel = { provider: LlmProvider; id: string; name: string; reasoning: boolean };
+/** Eindeutiger Schlüssel eines Sprachmodells über alle Anbieter */
+export const chatModelKey = (m: Pick<ChatModel, 'provider' | 'id'>) => `${m.provider}:${m.id}`;
 export type ImageModel = { id: string; name: string; description: string };
 export type Limits = {
 	chatDay: number;
@@ -67,7 +70,9 @@ export function keyHint(provider: Provider) {
 	return key ? `…${key.slice(-4)}` : null;
 }
 
-export const getChatModels = () => get<ChatModel[]>('models:chat', []);
+export const getChatModels = () =>
+	// ältere Einträge ohne Anbieter stammen von OpenRouter
+	get<ChatModel[]>('models:chat', []).map((m) => ({ ...m, provider: m.provider ?? 'openrouter' }));
 export const setChatModels = (models: ChatModel[]) => set('models:chat', models);
 export const getImageModels = () => get<ImageModel[]>('models:image', []);
 export const setImageModels = (models: ImageModel[]) => set('models:image', models);

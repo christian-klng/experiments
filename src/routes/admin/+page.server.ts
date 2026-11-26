@@ -3,11 +3,12 @@ import type { Actions, PageServerLoad } from './$types';
 import { SESSION_COOKIE, SESSION_SECONDS, checkPassword, createSession } from '#lib/server/auth.ts';
 import { config } from '#lib/server/config.ts';
 import { clientIp } from '#lib/server/guard.ts';
-import { listOpenrouterModels, testOpenrouterKey } from '#lib/server/openrouter.ts';
+import { LLM_PROVIDERS, clearCatalog, listModels, testLlmKey } from '#lib/server/llm.ts';
 import { hit } from '#lib/server/ratelimit.ts';
 import { fetchModel, testReplicateKey } from '#lib/server/replicate.ts';
 import {
 	DEFAULT_LIMITS,
+	chatModelKey,
 	getChatModels,
 	getImageModels,
 	getKey,
@@ -28,26 +29,39 @@ import {
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.admin) return { authed: false as const, configured: config.configured };
-	let catalog: ChatModel[] = [];
-	let catalogError = false;
-	try {
-		catalog = await listOpenrouterModels();
-	} catch {
-		catalogError = true;
-	}
+	const { catalog, failed: catalogFailed } = await loadCatalog();
 	return {
 		authed: true as const,
 		configured: true,
 		active: isActive(),
-		keys: { openrouter: keyHint('openrouter'), replicate: keyHint('replicate') },
+		keys: { scaleway: keyHint('scaleway'), openrouter: keyHint('openrouter'), replicate: keyHint('replicate') },
 		limits: getLimits(),
 		chatModels: getChatModels(),
 		imageModels: getImageModels(),
-		catalog,
-		catalogError,
+		catalog: catalog.map((m) => ({ ...m, key: chatModelKey(m) })),
+		catalogFailed,
 		usage: { chat: usageToday('chat'), image: usageToday('image') }
 	};
 };
+
+/** Kataloge aller Anbieter mit gespeichertem Schlüssel */
+async function loadCatalog() {
+	const catalog: ChatModel[] = [];
+	const failed: string[] = [];
+	await Promise.all(
+		LLM_PROVIDERS.map(async (p) => {
+			const key = getKey(p);
+			if (!key) return;
+			try {
+				catalog.push(...(await listModels(p, key)));
+			} catch {
+				failed.push(p);
+			}
+		})
+	);
+	catalog.sort((a, b) => a.name.localeCompare(b.name));
+	return { catalog, failed };
+}
 
 type Result = { section: string; ok: boolean; code: string; detail?: string };
 const done = (section: string, code = 'saved', detail?: string): Result => ({ section, ok: true, code, detail });
@@ -56,7 +70,7 @@ const failed = (status: number, section: string, code: string, detail?: string) 
 
 const provider = (form: FormData): Provider | null => {
 	const p = form.get('provider');
-	return p === 'openrouter' || p === 'replicate' ? p : null;
+	return p === 'openrouter' || p === 'scaleway' || p === 'replicate' ? p : null;
 };
 
 /** Alle Aktionen außer der Anmeldung brauchen eine gültige Sitzung. */
@@ -98,6 +112,7 @@ export const actions: Actions = {
 		const key = String(form.get('key') ?? '').trim();
 		if (!p || !key || key.length > 500) return failed(400, 'keys', 'bad_input');
 		setKey(p, key);
+		if (p !== 'replicate') clearCatalog(p);
 		return done(`key:${p}`);
 	}),
 
@@ -112,7 +127,7 @@ export const actions: Actions = {
 		const p = provider(form);
 		const key = p && getKey(p);
 		if (!p || !key) return failed(400, 'keys', 'no_key');
-		const result = p === 'openrouter' ? await testOpenrouterKey(key) : await testReplicateKey(key);
+		const result = p === 'replicate' ? await testReplicateKey(key) : await testLlmKey(p, key);
 		return result.ok
 			? done(`key:${p}`, 'testOk', result.detail)
 			: failed(400, `key:${p}`, 'testFailed', result.detail);
@@ -120,13 +135,10 @@ export const actions: Actions = {
 
 	saveChatModels: admin('chatModels', async (_event, form) => {
 		const wanted = new Set(form.getAll('model').map(String));
-		let catalog: ChatModel[];
-		try {
-			catalog = await listOpenrouterModels();
-		} catch {
-			return failed(502, 'chatModels', 'catalogError');
-		}
-		setChatModels(catalog.filter((m) => wanted.has(m.id)));
+		const { catalog, failed: unreachable } = await loadCatalog();
+		// Ist ein Katalog gerade nicht erreichbar, bleiben die bisher freigegebenen Modelle dieses Anbieters erhalten.
+		const kept = getChatModels().filter((m) => unreachable.includes(m.provider));
+		setChatModels([...catalog, ...kept].filter((m) => wanted.has(chatModelKey(m))));
 		return done('chatModels');
 	}),
 

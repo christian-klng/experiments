@@ -1,4 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { getChatModels } from '#lib/server/settings.ts';
+import { chatModelKey, getChatModels } from '#lib/server/settings.ts';
 
-export const load: PageServerLoad = () => ({ models: getChatModels() });
+export const load: PageServerLoad = () => ({
+	models: getChatModels().map((m) => ({ key: chatModelKey(m), name: m.name, provider: m.provider }))
+});

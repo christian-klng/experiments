@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { hit } from './ratelimit.ts';
-import { getKey, getLimits, isActive, usageToday, type UsageKind } from './settings.ts';
+import { getKey, getLimits, isActive, usageToday, type Provider, type UsageKind } from './settings.ts';
 
 export type ErrorCode =
 	| 'inactive'
@@ -25,9 +25,13 @@ export function clientIp(event: RequestEvent) {
 }
 
 /** Prüft vor jedem kostenpflichtigen Aufruf: App aktiv, Schlüssel vorhanden, Limits eingehalten. */
-export function guard(event: RequestEvent, kind: UsageKind): { error: Response } | { key: string } {
+export function guard(
+	event: RequestEvent,
+	kind: UsageKind,
+	provider: Provider
+): { error: Response } | { key: string } {
 	if (!isActive()) return { error: errorResponse('inactive', 503) };
-	const key = getKey(kind === 'chat' ? 'openrouter' : 'replicate');
+	const key = getKey(provider);
 	if (!key) return { error: errorResponse('no_key', 503) };
 	const limits = getLimits();
 	if (usageToday(kind) >= (kind === 'chat' ? limits.chatDay : limits.imageDay)) {

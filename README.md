@@ -5,10 +5,10 @@ Kleine Web-App für Studierende, um Funktionen rund um künstliche Intelligenz a
 | Reiter | Was passiert |
 | --- | --- |
 | Statistisches Sprachmodell | Textdatei hochladen (TXT, MD, DOC, DOCX), Satzanfang eingeben, n = 1 bis 5 wählen. Ein Wort-n-Gramm-Modell würfelt die Fortsetzung. Läuft vollständig im Browser, der Text wird nicht hochgeladen. |
-| LLM-Chat | Ein Prompt, eine Antwort, ohne Historie und Tools. Modellauswahl aus den freigegebenen OpenRouter-Modellen, Reasoning wird live angezeigt. |
+| LLM-Chat | Ein Prompt, eine Antwort, ohne Historie und Tools. Modellauswahl aus den freigegebenen Modellen von Scaleway (Generative APIs) oder OpenRouter, Reasoning wird live angezeigt. |
 | Bildgenerierung | Freigegebene Replicate-Modelle. Das Formular entsteht dynamisch aus dem Eingabe-Schema des jeweiligen Modells. |
 
-Unter `/admin` (Passwort) liegen: App aktivieren und deaktivieren, Schlüssel für OpenRouter und Replicate speichern und testen, Modelle freigeben, Limits einstellen.
+Unter `/admin` (Passwort) liegen: App aktivieren und deaktivieren, Schlüssel für Scaleway, OpenRouter und Replicate speichern und testen, Modelle freigeben, Limits einstellen.
 
 ## Lokal starten
 
@@ -42,6 +42,6 @@ Das Dockerfile setzt `PROTOCOL_HEADER`, `HOST_HEADER`, `ADDRESS_HEADER` und `XFF
 
 - `src/lib/ngram.ts`: n-Gramm-Modell und Dateileser (übernommen aus dem Folien-Baustein `core/ngram.js`)
 - `src/lib/i18n.ts`: alle Texte in Deutsch und Englisch
-- `src/lib/server/`: Datenbank, Verschlüsselung, Login, Limits, OpenRouter, Replicate
+- `src/lib/server/`: Datenbank, Verschlüsselung, Login, Limits, Sprachmodell-Anbieter (`llm.ts`), Replicate
 - `src/routes/api/`: Chat-Strom und Bild-Endpunkte
 - `src/routes/admin/`: Verwaltung

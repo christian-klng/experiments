@@ -8,7 +8,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!getImageModels().some((m) => m.id === body?.model)) return errorResponse('bad_model', 400);
 	if (!body.input || typeof body.input !== 'object') return errorResponse('bad_input', 400);
 
-	const g = guard(event, 'image');
+	const g = guard(event, 'image', 'replicate');
 	if ('error' in g) return g.error;
 	try {
 		const model = await fetchModel(body.model, g.key);

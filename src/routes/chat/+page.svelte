@@ -7,7 +7,7 @@
 	let { data } = $props();
 	const t = $derived(messages[data.lang]);
 
-	let modelId = $state(untrack(() => data.models[0]?.id ?? ''));
+	let modelId = $state(untrack(() => data.models[0]?.key ?? ''));
 	let prompt = $state('');
 	let reasoning = $state('');
 	let answer = $state('');
@@ -58,7 +58,11 @@
 					const msg = JSON.parse(line) as { type: string; text: string };
 					if (msg.type === 'reasoning') reasoning += msg.text;
 					else if (msg.type === 'content') answer += msg.text;
-					else if (msg.type === 'error') problem = { code: 'upstream', detail: msg.text };
+					else if (msg.type === 'reclassify') {
+						// fehlendes <think>: alles Bisherige war Gedankengang
+						reasoning += answer;
+						answer = '';
+					} else if (msg.type === 'error') problem = { code: 'upstream', detail: msg.text };
 				}
 			}
 		} catch (err) {
@@ -88,8 +92,8 @@
 				<label class="field">
 					<span class="label">{t.model}</span>
 					<select class="select" bind:value={modelId}>
-						{#each data.models as m (m.id)}
-							<option value={m.id}>{m.name}{m.reasoning ? ` · ${t.hasReasoning}` : ''}</option>
+						{#each data.models as m (m.key)}
+							<option value={m.key}>{m.name} · {t.providerNames[m.provider]}</option>
 						{/each}
 					</select>
 				</label>

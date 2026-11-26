@@ -15,16 +15,17 @@
 	let selected = $state<string[]>([]);
 	// Auswahl folgt dem gespeicherten Stand, auch direkt nach der Anmeldung
 	$effect(() => {
-		selected = data.authed ? data.chatModels.map((m) => m.id) : [];
+		selected = data.authed ? data.chatModels.map((m) => `${m.provider}:${m.id}`) : [];
 	});
 
 	const providers = $derived([
+		{ id: 'scaleway' as const, label: t.keyScaleway },
 		{ id: 'openrouter' as const, label: t.keyOpenrouter },
 		{ id: 'replicate' as const, label: t.keyReplicate }
 	]);
 
-	function visible(m: { id: string; name: string }) {
-		if (onlySelected && !selected.includes(m.id)) return false;
+	function visible(m: { key: string; id: string; name: string }) {
+		if (onlySelected && !selected.includes(m.key)) return false;
 		const q = query.trim().toLowerCase();
 		return !q || m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q);
 	}
@@ -48,6 +49,7 @@
 			case 'needsKeyFirst':
 			case 'modelNoFields':
 			case 'catalogError':
+			case 'noCatalog':
 				return t[code];
 			default:
 				return errorText(t, code, detail);
@@ -148,8 +150,11 @@
 			<h2>{t.chatModels}</h2>
 			<p class="muted small">{t.chatModelsHint(data.chatModels.length)}</p>
 		</div>
-		{#if data.catalogError}
-			<p class="notice error">{t.catalogError}</p>
+		{#if data.catalogFailed.length}
+			<p class="notice error">{t.catalogError} ({data.catalogFailed.map((p) => t.providerNames[p]).join(', ')})</p>
+		{/if}
+		{#if !data.catalog.length}
+			<p class="muted">{t.noCatalog}</p>
 		{:else}
 			<form method="POST" action="?/saveChatModels" use:enhance={keep} class="stack">
 				<div class="row">
@@ -157,12 +162,12 @@
 					<label class="row small"><input type="checkbox" bind:checked={onlySelected} />{t.onlySelected}</label>
 				</div>
 				<div class="catalog">
-					{#each data.catalog as m (m.id)}
+					{#each data.catalog as m (m.key)}
 						<label class:hide={!visible(m)}>
-							<input type="checkbox" name="model" value={m.id} bind:group={selected} />
+							<input type="checkbox" name="model" value={m.key} bind:group={selected} />
 							<span>{m.name}</span>
-							<span class="muted mono">{m.id}</span>
-							{#if m.reasoning}<span class="chip">Reasoning</span>{/if}
+							{#if m.name !== m.id}<span class="muted mono">{m.id}</span>{/if}
+							<span class="chip">{t.providerNames[m.provider]}</span>
 						</label>
 					{/each}
 				</div>

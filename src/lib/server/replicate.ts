@@ -1,5 +1,5 @@
 import { config } from './config.ts';
-import { upstreamErrorMessage } from './openrouter.ts';
+import { upstreamErrorMessage } from './llm.ts';
 
 export type Field = {
 	name: string;

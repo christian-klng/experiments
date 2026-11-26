@@ -19,6 +19,9 @@ export const config = {
 	get openrouterApi() {
 		return process.env.OPENROUTER_API_URL || 'https://openrouter.ai/api/v1';
 	},
+	get scalewayApi() {
+		return process.env.SCALEWAY_API_URL || 'https://api.scaleway.ai/v1';
+	},
 	get replicateApi() {
 		return process.env.REPLICATE_API_URL || 'https://api.replicate.com/v1';
 	},
