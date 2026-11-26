@@ -17,6 +17,7 @@
 	let images = $state<string[]>([]);
 	let problem = $state<Problem>(null);
 	let run = 0;
+	let resultEl = $state<HTMLElement>();
 
 	const description = $derived(data.models.find((m) => m.id === modelId)?.description ?? '');
 	const problemText = $derived(
@@ -65,6 +66,8 @@
 		running = true;
 		problem = null;
 		images = [];
+		// Auf schmalen Bildschirmen liegt das Ergebnis unter dem Formular: dorthin rollen, damit der Fortschritt sichtbar ist.
+		resultEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 		try {
 			const res = await fetch('/api/image/predictions', {
 				method: 'POST',
@@ -187,20 +190,25 @@
 							{/each}
 						</div>
 						<div class="row">
-							<button class="btn btn-primary" type="submit" disabled={running || !fields.length}>{t.generate}</button>
+							<button class="btn btn-primary" type="submit" disabled={running || !fields.length}>
+								{#if running}<span class="spinner on-primary" aria-hidden="true"></span>{t.generating}{:else}{t.generate}{/if}
+							</button>
 						</div>
 					{/if}
 				</fieldset>
 			</form>
 
-			<div class="result" aria-live="polite">
+			<div class="result" aria-live="polite" bind:this={resultEl}>
 				{#if running}
-					<div class="frame"><span class="spinner" aria-hidden="true"></span><span class="muted">{t.generating}</span></div>
+					<div class="frame"><span class="spinner big" aria-hidden="true"></span><span class="muted">{t.generating}</span></div>
 				{:else if images.length}
 					{#each images as src (src)}
 						<figure>
 							<img {src} alt={t.imageAlt} />
-							<figcaption><a class="btn btn-sm" href={src} target="_blank" rel="noopener">{t.download}</a></figcaption>
+							<figcaption class="row">
+								<a class="btn btn-sm" href={src} target="_blank" rel="noopener">{t.openInTab}</a>
+								<a class="btn btn-sm" href={`/api/image/download?url=${encodeURIComponent(src)}`} download>{t.download}</a>
+							</figcaption>
 						</figure>
 					{/each}
 				{:else}
@@ -260,7 +268,17 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
+	.spinner.big {
+		width: 2rem;
+		height: 2rem;
+		border-width: 3px;
+	}
+	.spinner.on-primary {
+		border-color: color-mix(in oklab, var(--primary-foreground) 35%, transparent);
+		border-top-color: var(--primary-foreground);
+	}
 	.result {
+		scroll-margin: 5rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;

@@ -84,7 +84,18 @@ export function toFields(openapi: any): { fields: Field[]; unsupported: string[]
 		if (def.format === 'uri' || def.type === 'array' || def.type === 'object') {
 			skip();
 		} else if (Array.isArray(def.enum)) {
-			fields.push({ ...base, type: 'select', options: def.enum, default: def.default });
+			// Optionen wie "match_input_image" beziehen sich auf ein Eingangsbild, das diese App nicht anbietet.
+			const options = def.enum.filter((o: unknown) => !NEEDS_IMAGE.test(String(o)));
+			if (!options.length) {
+				skip();
+				continue;
+			}
+			fields.push({
+				...base,
+				type: 'select',
+				options,
+				default: options.includes(def.default) ? def.default : undefined
+			});
 		} else if (def.type === 'boolean') {
 			fields.push({ ...base, type: 'boolean', default: Boolean(def.default) });
 		} else if (def.type === 'integer' || def.type === 'number') {
@@ -107,6 +118,8 @@ export function toFields(openapi: any): { fields: Field[]; unsupported: string[]
 	}
 	return { fields, unsupported };
 }
+
+const NEEDS_IMAGE = /match[\s_-]*(input|source|image)/i;
 
 /** aspect_ratio → Aspect ratio */
 function pretty(title: string) {
