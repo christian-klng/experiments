@@ -76,6 +76,8 @@ export const actions: Actions = {
 			path: '/',
 			httpOnly: true,
 			sameSite: 'strict',
+			// auch über eine reine http-Adresse nutzbar (z. B. die sslip.io-Adresse von Coolify)
+			secure: event.url.protocol === 'https:',
 			maxAge: SESSION_SECONDS
 		});
 		return done('login');
