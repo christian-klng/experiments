@@ -147,7 +147,7 @@ const de = {
 
 const en: typeof de = {
 	locale: 'en-US',
-	appName: 'Experimente',
+	appName: 'Experiments',
 	tagline: 'Small experiments around artificial intelligence',
 	tabNgram: 'Statistical language model',
 	tabChat: 'LLM chat',
